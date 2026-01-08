@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ポコよん</title> <!-- タイトル変更！ -->
+    
+    <!-- アプリアイコンの設定（同じフォルダに icon.jpg を置いてください） -->
+    <link rel="icon" href="icon.jpg">
+    <link rel="apple-touch-icon" href="icon.jpg">
+
+    <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Kiwi Maru', serif;
+            background-color: #fffdf5;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        canvas {
+            display: block;
+            cursor: grab;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 25px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(233, 196, 106, 0.3);
+            border: 2px solid #f4a261;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #turn-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            color: #555;
+            font-weight: bold;
+        }
+        
+        .stone-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* 音量ボタン */
+        #mute-btn {
+            pointer-events: auto;
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            margin-left: 10px;
+            opacity: 0.6;
+        }
+
+        #reset-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            background-color: #e76f51;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 30px;
+            font-family: 'Kiwi Maru', serif;
+            font-size: 16px;
+            box-shadow: 0 4px 10px rgba(231, 111, 81, 0.4);
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.1s;
+        }
+        #reset-btn:active {
+            transform: scale(0.95);
+        }
+
+        #win-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 253, 245, 0.85);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 100;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        #win-title {
+            font-size: 40px;
+            margin-bottom: 10px;
+            color: #f4a261;
+            font-weight: bold;
+        }
+
+        #win-msg {
+            font-size: 24px;
+            color: #e76f51;
+            margin-bottom: 30px;
+            text-shadow: 1px 1px 0px #fff;
+        }
+        
+        button.restart-big {
+            background-color: #2a9d8f;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 20px;
+            font-family: 'Kiwi Maru', serif;
+            box-shadow: 0 4px 15px rgba(42, 157, 143, 0.4);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div id="turn-indicator">
+            <div id="current-stone" class="stone-icon" style="background-color: #ef476f;"></div>
+            <span id="status-text">ピンクの番だよ</span>
+        </div>
+        <button id="mute-btn" onclick="toggleMute()">🔊</button>
+    </div>
+
+    <button id="reset-btn" onclick="resetGame()">最初から</button>
+
+    <div id="win-overlay">
+        <div id="win-title">ポコよん！</div>
+        <div id="win-msg">WINNER!</div>
+        <button class="restart-big" onclick="resetGame()">もう一回遊ぶ</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    // --- 音声合成エンジン (Web Audio API) ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = new AudioContext();
+    let isMuted = false;
+
+    // 音声を有効化
+    function initAudio() {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    // 「ポコン♪」
+    function playPopSound(pitch = 600) {
+        if (isMuted) return;
+        initAudio();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.5, audioCtx.currentTime + 0.1);
+
+        gain.gain.setValueAtTime(0, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.2);
+    }
+
+    // 勝利ファンファーレ
+    function playWinSound() {
+        if (isMuted) return;
+        setTimeout(() => playPopSound(523), 0);   // ド
+        setTimeout(() => playPopSound(659), 100); // ミ
+        setTimeout(() => playPopSound(783), 200); // ソ
+        setTimeout(() => playPopSound(1046), 300); // 高いド
+    }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        document.getElementById('mute-btn').textContent = isMuted ? "🔇" : "🔊";
+    }
+
+
+    // --- ゲーム本体 ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusText = document.getElementById('status-text');
+    const currentStoneIcon = document.getElementById('current-stone');
+    const winOverlay = document.getElementById('win-overlay');
+    const winMsg = document.getElementById('win-msg');
+
+    const COLORS = {
+        bg: '#fffdf5',
+        line: '#e0e0e0',
+        p1: '#ef476f',
+        p2: '#118ab2',
+        p1Shadow: '#b02a4b',
+        p2Shadow: '#095c7a'
+    };
+
+    let stones = {}; 
+    let turn = 'p1';
+    let gameOver = false;
+    let camera = { x: 0, y: 0 };
+    let isDragging = false;
+    let startX, startY;
+    let lastX, lastY;
+    
+    const gridSize = 50; 
+    const stoneRadius = 18;
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        draw();
+    }
+    window.addEventListener('resize', resize);
+
+    function loop() {
+        updateAnimations();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    function updateAnimations() {
+        let needsDraw = false;
+        for (let key in stones) {
+            const s = stones[key];
+            if (s.scale < 1) {
+                s.scale += (1.2 - s.scale) * 0.2; 
+                if(s.scale > 1) s.scale = 1; 
+                needsDraw = true;
+            } else if (s.scale > 1) s.scale = 1;
+        }
+    }
+
+    function draw() {
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = COLORS.line;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+
+        const offsetX = camera.x % gridSize;
+        const offsetY = camera.y % gridSize;
+
+        for (let x = offsetX; x < canvas.width; x += gridSize) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+        }
+        for (let y = offsetY; y < canvas.height; y += gridSize) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        for (let key in stones) {
+            const [gx, gy] = key.split(',').map(Number);
+            const stone = stones[key];
+            const color = stone.color === 'p1' ? COLORS.p1 : COLORS.p2;
+            const shadow = stone.color === 'p1' ? COLORS.p1Shadow : COLORS.p2Shadow;
+
+            const cx = gx * gridSize + camera.x;
+            const cy = gy * gridSize + camera.y;
+
+            if (cx < -gridSize || cx > canvas.width + gridSize || 
+                cy < -gridSize || cy > canvas.height + gridSize) continue;
+
+            const size = stoneRadius * stone.scale;
+
+            ctx.fillStyle = shadow;
+            ctx.beginPath(); ctx.arc(cx, cy + 3, size, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.arc(cx, cy, size, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.beginPath(); ctx.arc(cx - size*0.3, cy - size*0.3, size*0.3, 0, Math.PI * 2); ctx.fill();
+        }
+    }
+
+    function checkWin(gx, gy, colorKey) {
+        const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+        for (let [dx, dy] of directions) {
+            let count = 1;
+            for (let i = 1; i < 4; i++) {
+                const k = `${gx + dx*i},${gy + dy*i}`;
+                if (stones[k] && stones[k].color === colorKey) count++; else break;
+            }
+            for (let i = 1; i < 4; i++) {
+                const k = `${gx - dx*i},${gy - dy*i}`;
+                if (stones[k] && stones[k].color === colorKey) count++; else break;
+            }
+            if (count >= 4) return true;
+        }
+        return false;
+    }
+
+    function handleStart(x, y) {
+        isDragging = false;
+        startX = x; startY = y;
+        lastX = x; lastY = y;
+        initAudio();
+    }
+
+    function handleMove(x, y) {
+        const dx = x - lastX;
+        const dy = y - lastY;
+        if (Math.abs(x - startX) > 5 || Math.abs(y - startY) > 5) isDragging = true;
+        if (isDragging) {
+            camera.x += dx;
+            camera.y += dy;
+            lastX = x; lastY = y;
+        }
+    }
+
+    function handleEnd(x, y) {
+        if (!isDragging && !gameOver) placeStone(x, y);
+        isDragging = false;
+    }
+
+    function placeStone(screenX, screenY) {
+        const gx = Math.round((screenX - camera.x) / gridSize);
+        const gy = Math.round((screenY - camera.y) / gridSize);
+        const key = `${gx},${gy}`;
+
+        if (stones[key]) return;
+
+        playPopSound(turn === 'p1' ? 600 : 500);
+
+        stones[key] = { color: turn, scale: 0 };
+        
+        if (checkWin(gx, gy, turn)) {
+            gameOver = true;
+            winMsg.textContent = turn === 'p1' ? "ピンクの勝ち！" : "ブルーの勝ち！";
+            winMsg.style.color = turn === 'p1' ? COLORS.p1 : COLORS.p2;
+            winOverlay.style.display = 'flex';
+            playWinSound();
+        } else {
+            turn = turn === 'p1' ? 'p2' : 'p1';
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        if (turn === 'p1') {
+            statusText.textContent = "ピンクの番だよ";
+            currentStoneIcon.style.backgroundColor = COLORS.p1;
+        } else {
+            statusText.textContent = "ブルーの番だよ";
+            currentStoneIcon.style.backgroundColor = COLORS.p2;
+        }
+    }
+
+    function resetGame() {
+        stones = {};
+        turn = 'p1';
+        gameOver = false;
+        winOverlay.style.display = 'none';
+        updateUI();
+        initAudio();
+    }
+
+    canvas.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => { if(e.buttons === 1) handleMove(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', e => handleEnd(e.clientX, e.clientY));
+
+    canvas.addEventListener('touchstart', e => {
+        handleStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, {passive: false});
+    
+    canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, {passive: false});
+
+    canvas.addEventListener('touchend', e => handleEnd(lastX, lastY));
+
+    resize();
+    updateUI();
+    loop();
+
+</script>
+</body>
+</html>
