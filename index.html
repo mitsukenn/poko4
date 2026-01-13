@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>ポコよん</title> <!-- タイトル変更！ -->
-    
+
     <!-- アプリアイコンの設定（同じフォルダに icon.jpg を置いてください） -->
     <link rel="icon" href="icon.jpg">
     <link rel="apple-touch-icon" href="icon.jpg">
@@ -25,6 +26,7 @@
             display: block;
             cursor: grab;
         }
+
         canvas:active {
             cursor: grabbing;
         }
@@ -38,12 +40,15 @@
             gap: 15px;
             align-items: center;
             background: rgba(255, 255, 255, 0.9);
-            padding: 10px 25px;
+            padding: 10px 20px;
             border-radius: 50px;
             box-shadow: 0 4px 15px rgba(233, 196, 106, 0.3);
             border: 2px solid #f4a261;
             pointer-events: none;
             z-index: 10;
+            width: fit-content;
+            max-width: 90%;
+            white-space: nowrap;
         }
 
         #turn-indicator {
@@ -53,14 +58,15 @@
             font-size: 18px;
             color: #555;
             font-weight: bold;
+            flex-shrink: 0;
         }
-        
+
         .stone-icon {
             width: 24px;
             height: 24px;
             border-radius: 50%;
             border: 2px solid white;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
 
         /* 音量ボタン */
@@ -81,23 +87,55 @@
             background-color: #e76f51;
             color: white;
             border: none;
-            padding: 12px 20px;
+            padding: 10px 15px;
             border-radius: 30px;
             font-family: 'Kiwi Maru', serif;
-            font-size: 16px;
+            font-size: 14px;
             box-shadow: 0 4px 10px rgba(231, 111, 81, 0.4);
             cursor: pointer;
             pointer-events: auto;
             transition: transform 0.1s;
         }
+
         #reset-btn:active {
             transform: scale(0.95);
+        }
+
+        #undo-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 110px;
+            background-color: #f4a261;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 30px;
+            font-family: 'Kiwi Maru', serif;
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(244, 162, 97, 0.4);
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.1s;
+        }
+
+        #undo-btn:active {
+            transform: scale(0.95);
+        }
+
+        #undo-btn:disabled {
+            background-color: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: 0.6;
         }
 
         #win-overlay {
             display: none;
             position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
             background: rgba(255, 253, 245, 0.85);
             justify-content: center;
             align-items: center;
@@ -105,7 +143,16 @@
             z-index: 100;
             animation: fadeIn 0.3s ease;
         }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
 
         #win-title {
             font-size: 40px;
@@ -120,23 +167,156 @@
             margin-bottom: 30px;
             text-shadow: 1px 1px 0px #fff;
         }
-        
-        button.restart-big {
+
+        #handicap-msg {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(231, 111, 81, 0.9);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            display: none;
+            z-index: 250;
+            animation: shake 0.5s ease;
+        }
+
+        #darkness-countdown {
+            position: fixed;
+            top: 151px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 30px;
+            font-weight: bold;
+            color: #ef476f;
+            text-shadow: 2px 2px 0px white;
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+        }
+
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(-50%);
+            }
+
+            10%,
+            30%,
+            50%,
+            70%,
+            90% {
+                transform: translateX(-52%);
+            }
+
+            20%,
+            40%,
+            60%,
+            80% {
+                transform: translateX(-48%);
+            }
+        }
+
+        button.restart-big:active {
+            transform: scale(0.95);
+        }
+
+        /* メニュー画面 */
+        #menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #fffdf5 0%, #ffe8d6 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 200;
+        }
+
+        #menu-title {
+            font-size: 60px;
+            color: #ef476f;
+            margin-bottom: 40px;
+            text-shadow: 3px 3px 0px white, 6px 6px 15px rgba(233, 196, 106, 0.4);
+            font-weight: bold;
+        }
+
+        .menu-btn-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        .menu-mode-btn {
+            background: white;
+            border: 3px solid #f4a261;
+            padding: 20px;
+            border-radius: 20px;
+            font-family: 'Kiwi Maru', serif;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .menu-mode-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(233, 196, 106, 0.3);
+            background-color: #fffaf0;
+        }
+
+        .menu-mode-btn:active {
+            transform: scale(0.95);
+        }
+
+        .menu-mode-btn .icon {
+            font-size: 30px;
+        }
+
+        .menu-mode-btn .desc {
+            font-size: 12px;
+            color: #888;
+        }
+
+        #back-to-menu-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
             background-color: #2a9d8f;
             color: white;
             border: none;
-            padding: 15px 40px;
-            border-radius: 50px;
-            font-size: 20px;
+            padding: 10px 15px;
+            border-radius: 30px;
             font-family: 'Kiwi Maru', serif;
-            box-shadow: 0 4px 15px rgba(42, 157, 143, 0.4);
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(42, 157, 143, 0.4);
             cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.1s;
+        }
+
+        #back-to-menu-btn:active {
+            transform: scale(0.95);
         }
     </style>
 </head>
+
 <body>
 
-    <div id="ui">
+    <div id="ui" style="display: none;">
         <div id="turn-indicator">
             <div id="current-stone" class="stone-icon" style="background-color: #ef476f;"></div>
             <span id="status-text">ピンクの番だよ</span>
@@ -144,7 +324,35 @@
         <button id="mute-btn" onclick="toggleMute()">🔊</button>
     </div>
 
-    <button id="reset-btn" onclick="resetGame()">最初から</button>
+    <button id="back-to-menu-btn" style="display: none;" onclick="showMenu()">メニュー</button>
+    <button id="undo-btn" onclick="undoMove()" style="display: none;" disabled>待った</button>
+    <button id="reset-btn" onclick="resetGame()" style="display: none;">最初から</button>
+
+    <div id="menu-overlay">
+        <div id="menu-title">ポコよん</div>
+        <div class="menu-btn-container">
+            <button class="menu-mode-btn" onclick="selectMode('normal')">
+                <span class="icon">🌟</span>
+                <span>通常モード</span>
+                <span class="desc">いつもの4目並べ</span>
+            </button>
+            <button class="menu-mode-btn" onclick="selectMode('handicap')">
+                <span class="icon">⚖️</span>
+                <span>先行ハンデ</span>
+                <span class="desc">中央（3×3）への初手禁止</span>
+            </button>
+            <button class="menu-mode-btn" onclick="selectMode('obstacle')">
+                <span class="icon">🚧</span>
+                <span>障害物モード</span>
+                <span class="desc">ランダムに壁が出現！</span>
+            </button>
+            <button class="menu-mode-btn" onclick="selectMode('darkness')">
+                <span class="icon">🌙</span>
+                <span>暗闇モード</span>
+                <span class="desc">相手の石が消える…！</span>
+            </button>
+        </div>
+    </div>
 
     <div id="win-overlay">
         <div id="win-title">ポコよん！</div>
@@ -152,257 +360,550 @@
         <button class="restart-big" onclick="resetGame()">もう一回遊ぶ</button>
     </div>
 
+    <div id="handicap-msg">中央には置けないよ！</div>
+    <div id="darkness-countdown"></div>
+
     <canvas id="gameCanvas"></canvas>
 
-<script>
-    // --- 音声合成エンジン (Web Audio API) ---
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    let audioCtx = new AudioContext();
-    let isMuted = false;
+    <script>
+        // --- 音声合成エンジン (Web Audio API) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = new AudioContext();
+        let isMuted = false;
 
-    // 音声を有効化
-    function initAudio() {
-        if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
-        }
-    }
-
-    // 「ポコン♪」
-    function playPopSound(pitch = 600) {
-        if (isMuted) return;
-        initAudio();
-
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(pitch * 0.5, audioCtx.currentTime + 0.1);
-
-        gain.gain.setValueAtTime(0, audioCtx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.2);
-    }
-
-    // 勝利ファンファーレ
-    function playWinSound() {
-        if (isMuted) return;
-        setTimeout(() => playPopSound(523), 0);   // ド
-        setTimeout(() => playPopSound(659), 100); // ミ
-        setTimeout(() => playPopSound(783), 200); // ソ
-        setTimeout(() => playPopSound(1046), 300); // 高いド
-    }
-
-    function toggleMute() {
-        isMuted = !isMuted;
-        document.getElementById('mute-btn').textContent = isMuted ? "🔇" : "🔊";
-    }
-
-
-    // --- ゲーム本体 ---
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const statusText = document.getElementById('status-text');
-    const currentStoneIcon = document.getElementById('current-stone');
-    const winOverlay = document.getElementById('win-overlay');
-    const winMsg = document.getElementById('win-msg');
-
-    const COLORS = {
-        bg: '#fffdf5',
-        line: '#e0e0e0',
-        p1: '#ef476f',
-        p2: '#118ab2',
-        p1Shadow: '#b02a4b',
-        p2Shadow: '#095c7a'
-    };
-
-    let stones = {}; 
-    let turn = 'p1';
-    let gameOver = false;
-    let camera = { x: 0, y: 0 };
-    let isDragging = false;
-    let startX, startY;
-    let lastX, lastY;
-    
-    const gridSize = 50; 
-    const stoneRadius = 18;
-
-    function resize() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        draw();
-    }
-    window.addEventListener('resize', resize);
-
-    function loop() {
-        updateAnimations();
-        draw();
-        requestAnimationFrame(loop);
-    }
-
-    function updateAnimations() {
-        let needsDraw = false;
-        for (let key in stones) {
-            const s = stones[key];
-            if (s.scale < 1) {
-                s.scale += (1.2 - s.scale) * 0.2; 
-                if(s.scale > 1) s.scale = 1; 
-                needsDraw = true;
-            } else if (s.scale > 1) s.scale = 1;
-        }
-    }
-
-    function draw() {
-        ctx.fillStyle = COLORS.bg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.strokeStyle = COLORS.line;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([5, 5]);
-
-        const offsetX = camera.x % gridSize;
-        const offsetY = camera.y % gridSize;
-
-        for (let x = offsetX; x < canvas.width; x += gridSize) {
-            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-        }
-        for (let y = offsetY; y < canvas.height; y += gridSize) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-        }
-        ctx.setLineDash([]);
-
-        for (let key in stones) {
-            const [gx, gy] = key.split(',').map(Number);
-            const stone = stones[key];
-            const color = stone.color === 'p1' ? COLORS.p1 : COLORS.p2;
-            const shadow = stone.color === 'p1' ? COLORS.p1Shadow : COLORS.p2Shadow;
-
-            const cx = gx * gridSize + camera.x;
-            const cy = gy * gridSize + camera.y;
-
-            if (cx < -gridSize || cx > canvas.width + gridSize || 
-                cy < -gridSize || cy > canvas.height + gridSize) continue;
-
-            const size = stoneRadius * stone.scale;
-
-            ctx.fillStyle = shadow;
-            ctx.beginPath(); ctx.arc(cx, cy + 3, size, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = color;
-            ctx.beginPath(); ctx.arc(cx, cy, size, 0, Math.PI * 2); ctx.fill();
-
-            ctx.fillStyle = 'rgba(255,255,255,0.6)';
-            ctx.beginPath(); ctx.arc(cx - size*0.3, cy - size*0.3, size*0.3, 0, Math.PI * 2); ctx.fill();
-        }
-    }
-
-    function checkWin(gx, gy, colorKey) {
-        const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
-        for (let [dx, dy] of directions) {
-            let count = 1;
-            for (let i = 1; i < 4; i++) {
-                const k = `${gx + dx*i},${gy + dy*i}`;
-                if (stones[k] && stones[k].color === colorKey) count++; else break;
+        // 音声を有効化
+        function initAudio() {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
             }
-            for (let i = 1; i < 4; i++) {
-                const k = `${gx - dx*i},${gy - dy*i}`;
-                if (stones[k] && stones[k].color === colorKey) count++; else break;
-            }
-            if (count >= 4) return true;
         }
-        return false;
-    }
 
-    function handleStart(x, y) {
-        isDragging = false;
-        startX = x; startY = y;
-        lastX = x; lastY = y;
-        initAudio();
-    }
+        // 「ポコン♪」
+        function playPopSound(pitch = 600) {
+            if (isMuted) return;
+            initAudio();
 
-    function handleMove(x, y) {
-        const dx = x - lastX;
-        const dy = y - lastY;
-        if (Math.abs(x - startX) > 5 || Math.abs(y - startY) > 5) isDragging = true;
-        if (isDragging) {
-            camera.x += dx;
-            camera.y += dy;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(pitch * 0.5, audioCtx.currentTime + 0.1);
+
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        // 勝利ファンファーレ
+        function playWinSound() {
+            if (isMuted) return;
+            setTimeout(() => playPopSound(523), 0);   // ド
+            setTimeout(() => playPopSound(659), 100); // ミ
+            setTimeout(() => playPopSound(783), 200); // ソ
+            setTimeout(() => playPopSound(1046), 300); // 高いド
+        }
+
+        // 「ブブー（エラー音）」
+        function playErrorSound() {
+            if (isMuted) return;
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        // 「ジュッ…（消える音）」
+        function playVanishSound() {
+            if (isMuted) return;
+            initAudio();
+            const bufferSize = audioCtx.sampleRate * 0.5;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+            noise.connect(gain); gain.connect(audioCtx.destination);
+            noise.start();
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').textContent = isMuted ? "🔇" : "🔊";
+        }
+
+
+        // --- ゲーム本体 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status-text');
+        const currentStoneIcon = document.getElementById('current-stone');
+        const winOverlay = document.getElementById('win-overlay');
+        const winMsg = document.getElementById('win-msg');
+
+        const COLORS = {
+            bg: '#fffdf5',
+            line: '#e0e0e0',
+            p1: '#ef476f',
+            p2: '#118ab2',
+            p1Shadow: '#b02a4b',
+            p2Shadow: '#095c7a',
+            obstacle: '#94a3b8',
+            obstacleShadow: '#475569'
+        };
+
+        let stones = {};
+        let moveHistory = [];
+        let turn = 'p1';
+        let gameOver = false;
+        let currentGameMode = 'normal';
+        let gameActive = false;
+        let isDarknessActive = false;
+        let darknessOpacity = 1; // フェード用
+        let sonarHits = 0; // 暗闇モードでの衝突回数
+        let countdownValue = 0;
+        let camera = { x: 0, y: 0 };
+        let isDragging = false;
+        let startX, startY;
+        let lastX, lastY;
+
+        const gridSize = 50;
+        const boardSize = 7; // 7x7マス
+        const stoneRadius = 18;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            // 初期位置を中央に
+            camera.x = (canvas.width - (boardSize - 1) * gridSize) / 2;
+            camera.y = (canvas.height - (boardSize - 1) * gridSize) / 2;
+            draw();
+        }
+        window.addEventListener('resize', resize);
+
+        function loop() {
+            if (gameActive) {
+                updateAnimations();
+                draw();
+            }
+            requestAnimationFrame(loop);
+        }
+
+        function updateAnimations() {
+            let needsDraw = false;
+            for (let key in stones) {
+                const s = stones[key];
+                if (s.scale < 1) {
+                    s.scale += (1.2 - s.scale) * 0.2;
+                    if (s.scale > 1) s.scale = 1;
+                    needsDraw = true;
+                } else if (s.scale > 1) s.scale = 1;
+            }
+        }
+
+        function draw() {
+            if (currentGameMode === 'darkness' && !gameOver) {
+                // 背景を徐々に黒くする
+                const factor = isDarknessActive ? 0 : darknessOpacity;
+                ctx.fillStyle = `rgb(${Math.floor(254 * factor)}, ${Math.floor(250 * factor)}, ${Math.floor(224 * factor)})`;
+            } else {
+                ctx.fillStyle = COLORS.bg;
+            }
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 枠線の色変え
+            if (currentGameMode === 'darkness' && isDarknessActive && !gameOver) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)'; // 暗闇では白っぽく浮かび上がる
+            } else {
+                ctx.strokeStyle = COLORS.line;
+            }
+            ctx.lineWidth = 2;
+            // ctx.setLineDash([5, 5]); // 実線の方が境界がわかりやすいのでコメントアウト、または変更
+
+            // 7x7のグリッドを描画
+            for (let i = 0; i < boardSize; i++) {
+                // 縦線
+                const x = i * gridSize + camera.x;
+                ctx.beginPath();
+                ctx.moveTo(x, camera.y);
+                ctx.lineTo(x, camera.y + (boardSize - 1) * gridSize);
+                ctx.stroke();
+
+                // 横線
+                const y = i * gridSize + camera.y;
+                ctx.beginPath();
+                ctx.moveTo(camera.x, y);
+                ctx.lineTo(camera.x + (boardSize - 1) * gridSize, y);
+                ctx.stroke();
+            }
+
+            // 盤面の外枠を強調
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#f4a261';
+            ctx.strokeRect(
+                camera.x - gridSize / 2,
+                camera.y - gridSize / 2,
+                (boardSize - 1) * gridSize + gridSize,
+                (boardSize - 1) * gridSize + gridSize
+            );
+
+            // 【ハンデ or 暗闇モード】初手制限エリアの表示（ハザード柄）
+            if ((currentGameMode === 'handicap' || currentGameMode === 'darkness') && moveHistory.length === 0) {
+                const centerX = camera.x + 1.5 * gridSize;
+                const centerY = camera.y + 1.5 * gridSize;
+                const size = 3 * gridSize;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(centerX, centerY, size, size);
+                ctx.clip();
+
+                // 黄色い背景
+                ctx.fillStyle = '#f9c74f';
+                ctx.fillRect(centerX, centerY, size, size);
+
+                // 黒い斜線
+                ctx.strokeStyle = '#222';
+                ctx.lineWidth = 10;
+                const step = 20;
+                for (let i = -size; i < size * 2; i += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(centerX + i, centerY);
+                    ctx.lineTo(centerX + i + size, centerY + size);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // 枠線
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#222';
+                ctx.strokeRect(centerX, centerY, size, size);
+            }
+
+            ctx.setLineDash([]);
+
+            for (let key in stones) {
+                const [gx, gy] = key.split(',').map(Number);
+                const stone = stones[key];
+
+                const cx = gx * gridSize + camera.x;
+                const cy = gy * gridSize + camera.y;
+
+                if (cx < -gridSize || cx > canvas.width + gridSize ||
+                    cy < -gridSize || cy > canvas.height + gridSize) continue;
+
+                const size = stoneRadius * stone.scale;
+
+                if (stone.color === 'obstacle') {
+                    // 障害物（壁）の描画
+                    ctx.fillStyle = COLORS.obstacleShadow;
+                    ctx.beginPath();
+                    ctx.roundRect(cx - size, cy - size + 3, size * 2, size * 2, 5);
+                    ctx.fill();
+
+                    ctx.fillStyle = COLORS.obstacle;
+                    ctx.beginPath();
+                    ctx.roundRect(cx - size, cy - size, size * 2, size * 2, 5);
+                    ctx.fill();
+
+                    // 岩のようなディテール
+                    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(cx - size * 0.5, cy - size * 0.5);
+                    ctx.lineTo(cx + size * 0.5, cy - size * 0.5);
+                    ctx.stroke();
+                } else {
+                    // 暗闇モードの表示制御
+                    if (currentGameMode === 'darkness' && !gameOver) {
+                        const isOriginalOwner = stone.color === turn;
+                        if (!isOriginalOwner) {
+                            ctx.globalAlpha = isDarknessActive ? 0 : darknessOpacity;
+                            if (ctx.globalAlpha === 0) continue;
+                        } else {
+                            ctx.globalAlpha = 1;
+                        }
+                    } else {
+                        ctx.globalAlpha = 1;
+                    }
+
+                    const color = stone.color === 'p1' ? COLORS.p1 : COLORS.p2;
+                    const shadow = stone.color === 'p1' ? COLORS.p1Shadow : COLORS.p2Shadow;
+
+                    ctx.fillStyle = shadow;
+                    ctx.beginPath(); ctx.arc(cx, cy + 3, size, 0, Math.PI * 2); ctx.fill();
+
+                    ctx.fillStyle = color;
+                    ctx.beginPath(); ctx.arc(cx, cy, size, 0, Math.PI * 2); ctx.fill();
+
+                    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                    ctx.beginPath(); ctx.arc(cx - size * 0.3, cy - size * 0.3, size * 0.3, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+            }
+        }
+
+        function checkWin(gx, gy, colorKey) {
+            const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            for (let [dx, dy] of directions) {
+                let count = 1;
+                for (let i = 1; i < 4; i++) {
+                    const k = `${gx + dx * i},${gy + dy * i}`;
+                    if (stones[k] && stones[k].color === colorKey) count++; else break;
+                }
+                for (let i = 1; i < 4; i++) {
+                    const k = `${gx - dx * i},${gy - dy * i}`;
+                    if (stones[k] && stones[k].color === colorKey) count++; else break;
+                }
+                if (count >= 4) return true;
+            }
+            return false;
+        }
+
+        function handleStart(x, y) {
+            isDragging = false;
+            startX = x; startY = y;
             lastX = x; lastY = y;
+            initAudio();
         }
-    }
 
-    function handleEnd(x, y) {
-        if (!isDragging && !gameOver) placeStone(x, y);
-        isDragging = false;
-    }
+        function handleMove(x, y) {
+            const dx = x - lastX;
+            const dy = y - lastY;
+            if (Math.abs(x - startX) > 5 || Math.abs(y - startY) > 5) isDragging = true;
+            if (isDragging) {
+                camera.x += dx;
+                camera.y += dy;
+                lastX = x; lastY = y;
+            }
+        }
 
-    function placeStone(screenX, screenY) {
-        const gx = Math.round((screenX - camera.x) / gridSize);
-        const gy = Math.round((screenY - camera.y) / gridSize);
-        const key = `${gx},${gy}`;
+        function handleEnd(x, y) {
+            if (!gameActive) return;
+            if (!isDragging && !gameOver) placeStone(x, y);
+            isDragging = false;
+        }
 
-        if (stones[key]) return;
+        function placeStone(screenX, screenY) {
+            const gx = Math.round((screenX - camera.x) / gridSize);
+            const gy = Math.round((screenY - camera.y) / gridSize);
 
-        playPopSound(turn === 'p1' ? 600 : 500);
+            // 7x7の範囲外なら何もしない
+            if (gx < 0 || gx >= boardSize || gy < 0 || gy >= boardSize) return;
 
-        stones[key] = { color: turn, scale: 0 };
-        
-        if (checkWin(gx, gy, turn)) {
-            gameOver = true;
-            winMsg.textContent = turn === 'p1' ? "ピンクの勝ち！" : "ブルーの勝ち！";
-            winMsg.style.color = turn === 'p1' ? COLORS.p1 : COLORS.p2;
-            winOverlay.style.display = 'flex';
-            playWinSound();
-        } else {
+            // 【ハンデ or 暗闇モード】初手の制限チェック
+            if ((currentGameMode === 'handicap' || currentGameMode === 'darkness') && moveHistory.length === 0) {
+                if (gx >= 2 && gx <= 4 && gy >= 2 && gy <= 4) {
+                    showHandicapMsg("1手目は外側に置こう！");
+                    playErrorSound();
+                    return;
+                }
+            }
+
+            const key = `${gx},${gy}`;
+
+            if (stones[key]) {
+                // 暗闇モードのソナー（敵の石にぶつかった）
+                if (currentGameMode === 'darkness' && stones[key].color !== turn && isDarknessActive && stones[key].color !== 'obstacle') {
+                    sonarHits++;
+                    if (sonarHits >= 3) {
+                        gameOver = true;
+                        winMsg.textContent = turn === 'p1' ? "ピンクの負け！(探索失敗)" : "ブルーの負け！(探索失敗)";
+                        // 勝った方の色を表示
+                        winMsg.style.color = turn === 'p1' ? COLORS.p2 : COLORS.p1;
+                        winOverlay.style.display = 'flex';
+                        playErrorSound();
+                        statusText.textContent = "見つかりすぎた！ライト・オン！";
+                        return;
+                    }
+                    showHandicapMsg(`そこに敵がいる！(あと${3 - sonarHits}回)`);
+                    playErrorSound();
+                }
+                return;
+            }
+
+            playPopSound(turn === 'p1' ? 600 : 500);
+
+            stones[key] = { color: turn, scale: 0, opacity: 1 };
+            moveHistory.push(key);
+            document.getElementById('undo-btn').disabled = false;
+            sonarHits = 0; // 正常に置けたらカウントリセット
+
+            if (checkWin(gx, gy, turn)) {
+                gameOver = true;
+                winMsg.textContent = turn === 'p1' ? "ピンクの勝ち！" : "ブルーの勝ち！";
+                winMsg.style.color = turn === 'p1' ? COLORS.p1 : COLORS.p2;
+                winOverlay.style.display = 'flex';
+                playWinSound();
+                // 勝利時は全貌を現す
+                if (currentGameMode === 'darkness') {
+                    statusText.textContent = "ライト・オン！";
+                }
+            } else {
+                if (currentGameMode === 'darkness') {
+                    startDarknessCountdown();
+                } else {
+                    turn = turn === 'p1' ? 'p2' : 'p1';
+                    updateUI();
+                }
+            }
+        }
+
+        function startDarknessCountdown() {
+            isDarknessActive = false;
+            const el = document.getElementById('darkness-countdown');
+            el.style.display = 'block';
+            let count = 2;
+            el.textContent = count;
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    el.textContent = count;
+                } else if (count === 0) {
+                    el.textContent = "ダークネス！";
+                    playVanishSound();
+                    // フェードアウト開始
+                    darknessOpacity = 1;
+                    const fadeInterval = setInterval(() => {
+                        darknessOpacity -= 0.1;
+                        if (darknessOpacity <= 0) {
+                            clearInterval(fadeInterval);
+                            darknessOpacity = 0;
+                            el.style.display = 'none';
+                            isDarknessActive = true;
+                            turn = turn === 'p1' ? 'p2' : 'p1';
+                            updateUI();
+                        }
+                    }, 50);
+                } else {
+                    clearInterval(timer);
+                }
+            }, 700);
+        }
+
+        function undoMove() {
+            if (moveHistory.length === 0 || gameOver) return;
+
+            const lastMoveKey = moveHistory.pop();
+            delete stones[lastMoveKey];
+
             turn = turn === 'p1' ? 'p2' : 'p1';
             updateUI();
-        }
-    }
 
-    function updateUI() {
-        if (turn === 'p1') {
-            statusText.textContent = "ピンクの番だよ";
-            currentStoneIcon.style.backgroundColor = COLORS.p1;
-        } else {
-            statusText.textContent = "ブルーの番だよ";
-            currentStoneIcon.style.backgroundColor = COLORS.p2;
+            if (moveHistory.length === 0) {
+                document.getElementById('undo-btn').disabled = true;
+            }
         }
-    }
 
-    function resetGame() {
-        stones = {};
-        turn = 'p1';
-        gameOver = false;
-        winOverlay.style.display = 'none';
+        function updateUI() {
+            if (turn === 'p1') {
+                statusText.textContent = "ピンクの番だよ";
+                currentStoneIcon.style.backgroundColor = COLORS.p1;
+            } else {
+                statusText.textContent = "ブルーの番だよ";
+                currentStoneIcon.style.backgroundColor = COLORS.p2;
+            }
+        }
+
+        function resetGame() {
+            stones = {};
+            moveHistory = [];
+            document.getElementById('undo-btn').disabled = true;
+            turn = 'p1';
+            gameOver = false;
+            isDarknessActive = false;
+            sonarHits = 0;
+            winOverlay.style.display = 'none';
+            document.getElementById('darkness-countdown').style.display = 'none';
+
+            // 【障害物モード】障害物の配置
+            if (currentGameMode === 'obstacle') {
+                const count = 2 + Math.floor(Math.random() * 2); // 2〜3個
+                for (let i = 0; i < count; i++) {
+                    let gx, gy, key;
+                    do {
+                        gx = 1 + Math.floor(Math.random() * (boardSize - 2));
+                        gy = 1 + Math.floor(Math.random() * (boardSize - 2));
+                        key = `${gx},${gy}`;
+                    } while (stones[key]);
+                    stones[key] = { color: 'obstacle', scale: 1 };
+                }
+            }
+
+            updateUI();
+            initAudio();
+        }
+
+        function selectMode(mode) {
+            currentGameMode = mode;
+            document.getElementById('menu-overlay').style.display = 'none';
+            document.getElementById('ui').style.display = 'flex';
+            document.getElementById('undo-btn').style.display = 'block';
+            document.getElementById('reset-btn').style.display = 'block';
+            document.getElementById('back-to-menu-btn').style.display = 'block';
+
+            gameActive = true;
+            resetGame();
+
+            if (mode === 'handicap') {
+                showHandicapMsg("1手目は外側に置こう！");
+            }
+        }
+
+        function showMenu() {
+            gameActive = false;
+            document.getElementById('menu-overlay').style.display = 'flex';
+            document.getElementById('ui').style.display = 'none';
+            document.getElementById('undo-btn').style.display = 'none';
+            document.getElementById('reset-btn').style.display = 'none';
+            document.getElementById('back-to-menu-btn').style.display = 'none';
+            winOverlay.style.display = 'none';
+        }
+
+        function showHandicapMsg(text = "中央には置けないよ！") {
+            const msg = document.getElementById('handicap-msg');
+            msg.textContent = text;
+            msg.style.display = 'block';
+            setTimeout(() => {
+                msg.style.display = 'none';
+            }, 2000);
+        }
+
+        canvas.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => { if (e.buttons === 1) handleMove(e.clientX, e.clientY); });
+        window.addEventListener('mouseup', e => handleEnd(e.clientX, e.clientY));
+
+        canvas.addEventListener('touchstart', e => {
+            handleStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', e => {
+            e.preventDefault();
+            handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', e => handleEnd(lastX, lastY));
+
+        resize();
         updateUI();
-        initAudio();
-    }
+        loop();
 
-    canvas.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY));
-    window.addEventListener('mousemove', e => { if(e.buttons === 1) handleMove(e.clientX, e.clientY); });
-    window.addEventListener('mouseup', e => handleEnd(e.clientX, e.clientY));
-
-    canvas.addEventListener('touchstart', e => {
-        handleStart(e.touches[0].clientX, e.touches[0].clientY);
-    }, {passive: false});
-    
-    canvas.addEventListener('touchmove', e => {
-        e.preventDefault();
-        handleMove(e.touches[0].clientX, e.touches[0].clientY);
-    }, {passive: false});
-
-    canvas.addEventListener('touchend', e => handleEnd(lastX, lastY));
-
-    resize();
-    updateUI();
-    loop();
-
-</script>
+    </script>
 </body>
+
 </html>
