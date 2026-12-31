@@ -165,6 +165,8 @@
             font-size: 24px;
             color: #e76f51;
             margin-bottom: 30px;
+            padding: 0 16px;
+            text-align: center;
             text-shadow: 1px 1px 0px #fff;
         }
 
@@ -173,7 +175,7 @@
             max-width: 90%;
             box-sizing: border-box;
             position: fixed;
-            top: 100px;
+            top: 118px;
             left: 50%;
             transform: translateX(-50%);
             background: rgba(231, 111, 81, 0.9);
@@ -309,7 +311,9 @@
         #net-info {
             display: none;
             position: absolute;
-            top: 78px;
+            top: 74px;
+            line-height: 1.4;
+            white-space: pre-line;
             left: 0;
             right: 0;
             padding: 0 16px;
@@ -322,6 +326,46 @@
 
         #net-info.dark {
             color: #fff;
+        }
+
+        /* 相手を待つ間の招待カード */
+        #net-invite {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(300px, 86%);
+            box-sizing: border-box;
+            padding: 20px;
+            border: 3px solid #f4a261;
+            border-radius: 20px;
+            background: white;
+            color: #555;
+            text-align: center;
+            z-index: 20;
+        }
+
+        #net-invite button {
+            font-family: inherit;
+            font-size: 18px;
+            width: 100%;
+            min-height: 48px;
+            border: none;
+            border-radius: 30px;
+            background: #e76f51;
+            color: white;
+            cursor: pointer;
+        }
+
+        #net-invite .qr {
+            width: 200px;
+            margin: 12px auto 0;
+        }
+
+        #net-invite p {
+            margin: 12px 0 0;
+            font-size: 14px;
         }
 
         button.restart-big:active {
@@ -463,7 +507,10 @@
 
     <form id="net-panel" onsubmit="joinNet(event)">
         <h2>合言葉で対戦</h2>
-        <p>2台のスマホで同じ合言葉を入れると、対戦が始まるよ。</p>
+        <p id="net-lead">2台のスマホで同じ合言葉を入れると、対戦が始まるよ。</p>
+        <label>あなたの名前（8文字まで・なくてもOK）
+            <input id="net-name" maxlength="20" autocomplete="off" placeholder="例：たろう">
+        </label>
         <label>合言葉
             <input id="net-word" maxlength="30" autocomplete="off" placeholder="例：ながさきカステラ" required>
         </label>
@@ -481,6 +528,7 @@
     </form>
 
     <div id="net-info"></div>
+    <div id="net-invite"></div>
 
     <div id="win-overlay">
         <div id="win-title">ポコよん！</div>
@@ -494,7 +542,7 @@
 
     <canvas id="gameCanvas"></canvas>
 
-    <script src="aikotoba.js"></script>
+    <script src="aikotoba.js?v=2"></script>
     <script>
         // --- 音声合成エンジン (Web Audio API) ---
         const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -1065,6 +1113,7 @@
             $('net-panel').style.display = 'flex';
             $('net-error').textContent = '';
             $('net-join').disabled = false;
+            $('net-name').value ||= Aikotoba.savedName();
         }
 
         function joinNet(e) {
@@ -1072,12 +1121,14 @@
             const word = $('net-word').value.trim();
             if (!word) return;
             initAudio();
+            Aikotoba.saveName($('net-name').value);
             $('net-word').blur();
+            $('net-name').blur();
             $('net-join').disabled = true;
             $('net-error').textContent = 'つないでいます…';
             netGame = netCount = 0;
             room = Aikotoba.enter({
-                app: 'poko4', word,
+                app: 'poko4', word, name: $('net-name').value,
                 options: { mode: $('net-mode').value, seed: Math.floor(Math.random() * 1e9) },
                 check: netReplay,
                 onChange: () => room && netRender(),
@@ -1091,6 +1142,7 @@
             r?.leave();
             $('net-panel').style.display = 'none';
             $('net-info').style.display = 'none';
+            $('net-invite').style.display = 'none';
             $('again-btn').style.display = '';
         }
 
@@ -1108,7 +1160,7 @@
         }
 
         function netRender() {
-            const s = room.st, r = netReplay(s), mine = myColor();
+            const s = room.st, r = netReplay(s), mine = myColor(), rival = room.rival || '相手';
             const dark = s.o.mode === 'darkness';
 
             if (!gameActive || netGame === 0) {
@@ -1143,7 +1195,7 @@
             if (added) {
                 if (r.hits) {
                     playErrorSound();
-                    if (!gameOver) showHandicapMsg(turn === mine ? `そこに敵がいる！(あと${3 - r.hits}回)` : `相手が石にぶつかった！(あと${3 - r.hits}回)`);
+                    if (!gameOver) showHandicapMsg(turn === mine ? `そこに敵がいる！(あと${3 - r.hits}回)` : `${rival}が石にぶつかった！(あと${3 - r.hits}回)`);
                 } else if (r.winner === mine) playWinSound();
                 else playPopSound(turn === 'p1' ? 500 : 600);
             }
@@ -1151,22 +1203,26 @@
             // 手番の表示
             currentStoneIcon.style.backgroundColor = COLORS[s.p[1] ? turn : mine];
             statusText.textContent = !s.p[1] ? '相手を待ってるよ…'
-                : room.gone ? '相手が部屋を出たよ'
+                : room.gone ? `${rival}が部屋を出たよ`
                 : gameOver ? (dark ? 'ライト・オン！' : 'おしまい！')
-                : turn === mine ? 'あなたの番だよ' : '相手の番だよ';
+                : turn === mine ? 'あなたの番だよ' : `${rival}の番だよ`;
             $('net-info').className = dark && !gameOver ? 'dark' : '';
             $('net-info').textContent = !room.online ? '通信をつなぎ直しています…'
                 : !s.p[1] ? `もう1台のスマホで「${room.word}」と入れてね`
-                : room.gone ? '相手が同じ合言葉で入り直すと、また遊べるよ'
-                : room.quiet ? '相手との通信が途切れています。待ってね…'
-                : `あなたは${mine === 'p1' ? 'ピンク' : 'ブルー'}・合言葉：${room.word}`;
+                : room.gone ? '同じ合言葉で入り直すと、また遊べるよ'
+                : room.quiet ? `${rival}との通信が途切れています。待ってね…`
+                : ['p1', 'p2'].map(c => (c === 'p1' ? 'ピンク：' : 'ブルー：') + (c !== mine ? rival : room.name ? `${room.name}（あなた）` : 'あなた')).join('\n');
+
+            // 相手を待つ間は、招待リンクとQRコードを出す
+            $('net-invite').style.display = s.p[1] ? 'none' : 'block';
+            if (!s.p[1]) Aikotoba.showInvite($('net-invite'), room.word, 'ポコよん');
 
             // 勝敗の表示
             winOverlay.style.display = gameOver ? 'flex' : 'none';
             if (gameOver) {
                 const win = r.winner === mine;
                 winMsg.textContent = (r.winner === 'draw' ? '引き分け！' : win ? 'あなたの勝ち！' : 'あなたの負け…')
-                    + (r.lost ? (win ? '(相手が探索失敗)' : '(探索失敗)') : '') + (room.gone ? ' 相手は部屋を出たよ' : '');
+                    + (r.lost ? (win ? `(${rival}が探索失敗)` : '(探索失敗)') : '') + (room.gone ? ` ${rival}は部屋を出たよ` : '');
                 winMsg.style.color = r.winner === 'draw' ? '#555' : COLORS[r.winner];
                 $('again-btn').style.display = room.gone ? 'none' : '';
             }
@@ -1190,9 +1246,20 @@
             handleEnd(lastX, lastY);
         }, { passive: false });
 
+        // 招待リンクで開かれたら、合言葉を入れた状態で入室画面を出す
+        function openInvite() {
+            const word = Aikotoba.invited();
+            if (!word || room) return;
+            openNet();
+            $('net-word').value = word;
+            $('net-lead').textContent = '合言葉が入っています。「部屋に入る」を押してね。';
+        }
+        window.addEventListener('hashchange', openInvite);
+
         resize();
         updateUI();
         loop();
+        openInvite();
 
     </script>
 </body>
