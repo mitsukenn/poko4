@@ -169,6 +169,9 @@
         }
 
         #handicap-msg {
+            width: max-content;
+            max-width: 90%;
+            box-sizing: border-box;
             position: fixed;
             top: 100px;
             left: 50%;
@@ -219,6 +222,106 @@
             80% {
                 transform: translateX(-48%);
             }
+        }
+
+        .restart-big {
+            font-family: 'Kiwi Maru', serif;
+            font-size: 18px;
+            min-height: 48px;
+            padding: 10px 28px;
+            margin-bottom: 12px;
+            border: none;
+            border-radius: 30px;
+            background-color: #e76f51;
+            color: white;
+            cursor: pointer;
+        }
+
+        .restart-big.sub {
+            background-color: #2a9d8f;
+        }
+
+        /* 合言葉で対戦 */
+        #net-open {
+            grid-column: 1 / -1;
+            border-color: #ef476f;
+        }
+
+        #net-panel {
+            position: fixed;
+            inset: 0;
+            z-index: 210;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            touch-action: auto;
+            background: linear-gradient(135deg, #fffdf5 0%, #ffe8d6 100%);
+            color: #555;
+            text-align: center;
+        }
+
+        #net-panel h2 {
+            margin: 0;
+            font-size: 30px;
+            color: #ef476f;
+        }
+
+        #net-panel p {
+            margin: 0;
+            max-width: 340px;
+            font-size: 14px;
+        }
+
+        #net-panel label {
+            width: 100%;
+            max-width: 340px;
+            font-size: 15px;
+        }
+
+        #net-panel input,
+        #net-panel select {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            margin-top: 6px;
+            padding: 12px;
+            font-family: inherit;
+            font-size: 18px;
+            text-align: center;
+            color: #333;
+            background: white;
+            border: 3px solid #f4a261;
+            border-radius: 16px;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        #net-error {
+            color: #c0392b;
+            min-height: 1.5em;
+        }
+
+        #net-info {
+            display: none;
+            position: absolute;
+            top: 78px;
+            left: 0;
+            right: 0;
+            padding: 0 16px;
+            text-align: center;
+            font-size: 14px;
+            color: #555;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #net-info.dark {
+            color: #fff;
         }
 
         button.restart-big:active {
@@ -351,13 +454,39 @@
                 <span>暗闇モード</span>
                 <span class="desc">相手の石が消える…！</span>
             </button>
+            <button class="menu-mode-btn" id="net-open" onclick="openNet()">
+                <span>合言葉で対戦</span>
+                <span class="desc">2台のスマホでつながる</span>
+            </button>
         </div>
     </div>
+
+    <form id="net-panel" onsubmit="joinNet(event)">
+        <h2>合言葉で対戦</h2>
+        <p>2台のスマホで同じ合言葉を入れると、対戦が始まるよ。</p>
+        <label>合言葉
+            <input id="net-word" maxlength="30" autocomplete="off" placeholder="例：ながさきカステラ" required>
+        </label>
+        <label>モード（先に入った人が選んだものになるよ）
+            <select id="net-mode">
+                <option value="darkness">暗闇モード（相手の石がずっと見えない）</option>
+                <option value="normal">通常モード</option>
+                <option value="handicap">先行ハンデ</option>
+                <option value="obstacle">障害物モード</option>
+            </select>
+        </label>
+        <p id="net-error" role="alert"></p>
+        <button class="restart-big" id="net-join">部屋に入る</button>
+        <button class="restart-big sub" type="button" onclick="showMenu()">もどる</button>
+    </form>
+
+    <div id="net-info"></div>
 
     <div id="win-overlay">
         <div id="win-title">ポコよん！</div>
         <div id="win-msg">WINNER!</div>
-        <button class="restart-big" onclick="resetGame()">もう一回遊ぶ</button>
+        <button class="restart-big" id="again-btn" onclick="playAgain()">もう一回遊ぶ</button>
+        <button class="restart-big sub" onclick="showMenu()">メニューにもどる</button>
     </div>
 
     <div id="handicap-msg">中央には置けないよ！</div>
@@ -365,6 +494,7 @@
 
     <canvas id="gameCanvas"></canvas>
 
+    <script src="aikotoba.js"></script>
     <script>
         // --- 音声合成エンジン (Web Audio API) ---
         const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -630,7 +760,7 @@
                 } else {
                     // 暗闇モードの表示制御
                     if (currentGameMode === 'darkness' && !gameOver) {
-                        const isOriginalOwner = stone.color === turn;
+                        const isOriginalOwner = stone.color === (room ? myColor() : turn);
                         if (!isOriginalOwner) {
                             ctx.globalAlpha = isDarknessActive ? 0 : darknessOpacity;
                             if (ctx.globalAlpha === 0) continue;
@@ -657,17 +787,17 @@
             }
         }
 
-        function checkWin(gx, gy, colorKey) {
+        function checkWin(gx, gy, colorKey, board = stones) {
             const directions = [[1, 0], [0, 1], [1, 1], [1, -1]];
             for (let [dx, dy] of directions) {
                 let count = 1;
                 for (let i = 1; i < 4; i++) {
                     const k = `${gx + dx * i},${gy + dy * i}`;
-                    if (stones[k] && stones[k].color === colorKey) count++; else break;
+                    if (board[k] && board[k].color === colorKey) count++; else break;
                 }
                 for (let i = 1; i < 4; i++) {
                     const k = `${gx - dx * i},${gy - dy * i}`;
-                    if (stones[k] && stones[k].color === colorKey) count++; else break;
+                    if (board[k] && board[k].color === colorKey) count++; else break;
                 }
                 if (count >= 4) return true;
             }
@@ -704,6 +834,8 @@
 
             // 7x7の範囲外なら何もしない
             if (gx < 0 || gx >= boardSize || gy < 0 || gy >= boardSize) return;
+
+            if (room) return netPlace(gx, gy);
 
             // 【ハンデ or 暗闇モード】初手の制限チェック
             if ((currentGameMode === 'handicap' || currentGameMode === 'darkness') && moveHistory.length === 0) {
@@ -866,6 +998,7 @@
         }
 
         function showMenu() {
+            closeNet();
             gameActive = false;
             document.getElementById('menu-overlay').style.display = 'flex';
             document.getElementById('ui').style.display = 'none';
@@ -875,13 +1008,168 @@
             winOverlay.style.display = 'none';
         }
 
+        let msgTimer;
         function showHandicapMsg(text = "中央には置けないよ！") {
             const msg = document.getElementById('handicap-msg');
             msg.textContent = text;
             msg.style.display = 'block';
-            setTimeout(() => {
+            clearTimeout(msgTimer);
+            msgTimer = setTimeout(() => {
                 msg.style.display = 'none';
             }, 2000);
+        }
+
+        // --- 合言葉で対戦（通信は aikotoba.js） ---
+        let room = null;
+        let netGame = 0;   // 表示中の対局が何戦目か
+        let netCount = 0;  // 表示済みの手の数
+        const $ = id => document.getElementById(id);
+        const other = c => c === 'p1' ? 'p2' : 'p1';
+        const myColor = () => room.seat === 1 ? 'p2' : 'p1';
+
+        // 障害物の場所。2台で同じになるよう、部屋の番号から計算する
+        function netWalls(seed) {
+            const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+            rand();
+            const keys = new Set(), count = 2 + Math.floor(rand() * 2);
+            while (keys.size < count) keys.add(`${1 + Math.floor(rand() * (boardSize - 2))},${1 + Math.floor(rand() * (boardSize - 2))}`);
+            return keys;
+        }
+
+        // 手の一覧から盤面を作り直す。ルール違反の手があれば null
+        function netReplay(s) {
+            const { mode, seed } = s.o;
+            if (!['normal', 'handicap', 'obstacle', 'darkness'].includes(mode) || !Number.isInteger(seed)) return null;
+            const board = {};
+            if (mode === 'obstacle') for (const k of netWalls(seed + s.g * 7919)) board[k] = { color: 'obstacle' };
+            let turn = 'p1', hits = 0, placed = 0, winner = null, lost = false;
+            for (const m of s.m) {
+                if (winner || !Number.isInteger(m) || m < 0 || m >= boardSize * boardSize) return null;
+                const gx = m % boardSize, gy = Math.floor(m / boardSize), key = `${gx},${gy}`;
+                if (board[key]) {
+                    if (mode !== 'darkness' || board[key].color !== other(turn)) return null;
+                    if (++hits >= 3) { winner = other(turn); lost = true; }
+                    continue;
+                }
+                if ((mode === 'handicap' || mode === 'darkness') && !placed && gx >= 2 && gx <= 4 && gy >= 2 && gy <= 4) return null;
+                board[key] = { color: turn };
+                placed++; hits = 0;
+                if (checkWin(gx, gy, turn, board)) winner = turn;
+                else if (Object.keys(board).length === boardSize * boardSize) winner = 'draw';
+                else turn = other(turn);
+            }
+            return { board, turn, hits, placed, winner, lost };
+        }
+
+        function openNet() {
+            $('net-panel').style.display = 'flex';
+            $('net-error').textContent = '';
+            $('net-join').disabled = false;
+        }
+
+        function joinNet(e) {
+            e.preventDefault();
+            const word = $('net-word').value.trim();
+            if (!word) return;
+            initAudio();
+            $('net-word').blur();
+            $('net-join').disabled = true;
+            $('net-error').textContent = 'つないでいます…';
+            netGame = netCount = 0;
+            room = Aikotoba.enter({
+                app: 'poko4', word,
+                options: { mode: $('net-mode').value, seed: Math.floor(Math.random() * 1e9) },
+                check: netReplay,
+                onChange: () => room && netRender(),
+                onClose: message => { room = null; showMenu(); openNet(); $('net-error').textContent = message; }
+            });
+        }
+
+        function closeNet() {
+            const r = room;
+            room = null;
+            r?.leave();
+            $('net-panel').style.display = 'none';
+            $('net-info').style.display = 'none';
+            $('again-btn').style.display = '';
+        }
+
+        function playAgain() {
+            if (!room) resetGame();
+            else if (room.ready && gameOver) room.rematch();
+        }
+
+        function netPlace(gx, gy) {
+            if (!room.ready || turn !== myColor()) return;
+            const move = gy * boardSize + gx, stone = stones[`${gx},${gy}`];
+            if (netReplay({ ...room.st, m: [...room.st.m, move] })) return room.act(move);
+            if (!stone) showHandicapMsg("1手目は外側に置こう！");
+            if (!stone || stone.color === 'obstacle') playErrorSound();
+        }
+
+        function netRender() {
+            const s = room.st, r = netReplay(s), mine = myColor();
+            const dark = s.o.mode === 'darkness';
+
+            if (!gameActive || netGame === 0) {
+                $('menu-overlay').style.display = 'none';
+                $('net-panel').style.display = 'none';
+                $('ui').style.display = 'flex';
+                $('net-info').style.display = 'block';
+                $('back-to-menu-btn').style.display = 'block';
+                $('undo-btn').style.display = 'none';
+                $('reset-btn').style.display = 'none';
+                $('darkness-countdown').style.display = 'none';
+                gameActive = true;
+                resize();
+            }
+
+            const sameGame = netGame === s.g, added = sameGame && s.m.length > netCount;
+            const next = {};
+            for (const k in r.board) {
+                const old = sameGame ? stones[k] : null;
+                next[k] = { color: r.board[k].color, scale: old ? old.scale : added ? 0 : 1, opacity: 1 };
+            }
+            stones = next;
+            moveHistory = Array(r.placed).fill('');
+            currentGameMode = s.o.mode;
+            isDarknessActive = dark;
+            turn = r.turn;
+            gameOver = !!r.winner;
+            netGame = s.g;
+            netCount = s.m.length;
+
+            // 音とお知らせ
+            if (added) {
+                if (r.hits) {
+                    playErrorSound();
+                    if (!gameOver) showHandicapMsg(turn === mine ? `そこに敵がいる！(あと${3 - r.hits}回)` : `相手が石にぶつかった！(あと${3 - r.hits}回)`);
+                } else if (r.winner === mine) playWinSound();
+                else playPopSound(turn === 'p1' ? 500 : 600);
+            }
+
+            // 手番の表示
+            currentStoneIcon.style.backgroundColor = COLORS[s.p[1] ? turn : mine];
+            statusText.textContent = !s.p[1] ? '相手を待ってるよ…'
+                : room.gone ? '相手が部屋を出たよ'
+                : gameOver ? (dark ? 'ライト・オン！' : 'おしまい！')
+                : turn === mine ? 'あなたの番だよ' : '相手の番だよ';
+            $('net-info').className = dark && !gameOver ? 'dark' : '';
+            $('net-info').textContent = !room.online ? '通信をつなぎ直しています…'
+                : !s.p[1] ? `もう1台のスマホで「${room.word}」と入れてね`
+                : room.gone ? '相手が同じ合言葉で入り直すと、また遊べるよ'
+                : room.quiet ? '相手との通信が途切れています。待ってね…'
+                : `あなたは${mine === 'p1' ? 'ピンク' : 'ブルー'}・合言葉：${room.word}`;
+
+            // 勝敗の表示
+            winOverlay.style.display = gameOver ? 'flex' : 'none';
+            if (gameOver) {
+                const win = r.winner === mine;
+                winMsg.textContent = (r.winner === 'draw' ? '引き分け！' : win ? 'あなたの勝ち！' : 'あなたの負け…')
+                    + (r.lost ? (win ? '(相手が探索失敗)' : '(探索失敗)') : '') + (room.gone ? ' 相手は部屋を出たよ' : '');
+                winMsg.style.color = r.winner === 'draw' ? '#555' : COLORS[r.winner];
+                $('again-btn').style.display = room.gone ? 'none' : '';
+            }
         }
 
         canvas.addEventListener('mousedown', e => handleStart(e.clientX, e.clientY));
@@ -897,7 +1185,10 @@
             handleMove(e.touches[0].clientX, e.touches[0].clientY);
         }, { passive: false });
 
-        canvas.addEventListener('touchend', e => handleEnd(lastX, lastY));
+        canvas.addEventListener('touchend', e => {
+            e.preventDefault(); // タップのあとに続くマウス操作の通知を止める（1回のタップが2回分になるのを防ぐ）
+            handleEnd(lastX, lastY);
+        }, { passive: false });
 
         resize();
         updateUI();
